@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+local.settings.json
+*.zip
+infra/bicep/main.json
+.terraform/
+*.tfstate*
+src/function_app/runbooks/
+src/function_app/sample_data/

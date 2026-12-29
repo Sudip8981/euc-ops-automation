@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install pytest requests ruff
+      - run: ruff check src tests scripts
+      - run: python -m pytest tests/python -q
+
+  powershell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pester and PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module Pester, PSScriptAnalyzer -Force -Scope CurrentUser
+          Invoke-ScriptAnalyzer -Path powershell -Recurse -Severity Error
+          Invoke-Pester -Path powershell/tests -CI
+
+  iac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Bicep to ARM
+        run: az bicep build --file infra/bicep/main.bicep --outfile infra/bicep/main.json
+      - uses: actions/upload-artifact@v4
+        with: { name: arm-template, path: infra/bicep/main.json }
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra/terraform fmt -check
+      - run: terraform -chdir=infra/terraform init -backend=false
+      - run: terraform -chdir=infra/terraform validate

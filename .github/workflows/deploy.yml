@@ -1,0 +1,75 @@
+name: Deploy
+
+# Run manually. Set "ref" to an older tag or commit to roll back.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref (tag/commit) to deploy; use an older one to roll back'
+        default: 'main'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production # add required reviewers in repo settings = release approval
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref }}' }
+
+      - name: Create ServiceNow change (dry-run if secrets are missing)
+        env:
+          SN_INSTANCE: ${{ secrets.SN_INSTANCE }}
+          SN_USER: ${{ secrets.SN_USER }}
+          SN_PASSWORD: ${{ secrets.SN_PASSWORD }}
+        run: |
+          pip install requests
+          python scripts/servicenow_change.py "${{ inputs.ref }}"
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Preview infrastructure changes (what-if)
+        uses: azure/arm-deploy@v2
+        with:
+          resourceGroupName: ${{ vars.RESOURCE_GROUP }}
+          template: infra/bicep/main.bicep
+          parameters: prefix=${{ vars.PREFIX }} servicenowInstance=${{ secrets.SN_INSTANCE }} servicenowUser=${{ secrets.SN_USER }} servicenowPassword=${{ secrets.SN_PASSWORD }} llmApiKey=${{ secrets.LLM_API_KEY }}
+          additionalArguments: --what-if
+          failOnStdErr: false
+
+      - name: Deploy infrastructure
+        id: infra
+        uses: azure/arm-deploy@v2
+        with:
+          resourceGroupName: ${{ vars.RESOURCE_GROUP }}
+          template: infra/bicep/main.bicep
+          parameters: prefix=${{ vars.PREFIX }} servicenowInstance=${{ secrets.SN_INSTANCE }} servicenowUser=${{ secrets.SN_USER }} servicenowPassword=${{ secrets.SN_PASSWORD }} llmApiKey=${{ secrets.LLM_API_KEY }}
+
+      - name: Package function (include runbooks and sample data)
+        run: |
+          cp -r runbooks sample_data src/function_app/
+          cd src/function_app && zip -qr ../../app.zip . -x "__pycache__/*"
+
+      - name: Deploy function code
+        run: |
+          az functionapp deployment source config-zip \
+            -g "${{ vars.RESOURCE_GROUP }}" -n "${{ steps.infra.outputs.functionAppName }}" \
+            --src app.zip --build-remote true
+
+      - name: Smoke test
+        run: |
+          APP="${{ steps.infra.outputs.functionAppName }}"
+          KEY=$(az functionapp keys list -g "${{ vars.RESOURCE_GROUP }}" -n "$APP" --query functionKeys.default -o tsv)
+          sleep 30
+          curl -fsS "https://$APP.azurewebsites.net/api/report?code=$KEY" | head -c 500

@@ -1,0 +1,6 @@
+[
+  {"deviceName": "LAPTOP-001", "complianceState": "compliant", "lastSyncDateTime": "2099-01-01T00:00:00Z", "osVersion": "10.0.26100", "isEncrypted": true},
+  {"deviceName": "LAPTOP-002", "complianceState": "noncompliant", "lastSyncDateTime": "2099-01-01T00:00:00Z", "osVersion": "10.0.26100", "isEncrypted": false},
+  {"deviceName": "KIOSK-017", "complianceState": "compliant", "lastSyncDateTime": "2020-01-01T00:00:00Z", "osVersion": "10.0.19045", "isEncrypted": true},
+  {"deviceName": "LAPTOP-004", "complianceState": "compliant", "lastSyncDateTime": "2099-01-01T00:00:00Z", "osVersion": "10.0.22631", "isEncrypted": true}
+]

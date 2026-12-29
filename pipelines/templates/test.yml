@@ -1,0 +1,22 @@
+parameters:
+  - name: pythonVersion
+    type: string
+    default: '3.11'
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: ${{ parameters.pythonVersion }}
+  - script: |
+      pip install pytest requests ruff
+      ruff check src tests scripts
+      python -m pytest tests/python -q --junitxml=pytest-results.xml
+    displayName: Python lint and tests
+  - task: PublishTestResults@2
+    condition: always()
+    inputs:
+      testResultsFiles: pytest-results.xml
+  - pwsh: |
+      Install-Module Pester -Force -Scope CurrentUser
+      Invoke-Pester -Path powershell/tests -CI
+    displayName: Pester tests

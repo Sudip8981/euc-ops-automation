@@ -1,0 +1,54 @@
+trigger:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: euc-ops-vars # variable group: SN_INSTANCE, SN_USER, SN_PASSWORD(secret), PREFIX, RESOURCE_GROUP, SERVICE_CONNECTION
+
+stages:
+  - stage: Build
+    jobs:
+      - job: Test
+        steps:
+          - template: pipelines/templates/test.yml
+          - script: |
+              az bicep build --file infra/bicep/main.bicep --outfile $(Build.ArtifactStagingDirectory)/main.json
+              cp -r runbooks sample_data src/function_app/
+              cd src/function_app && zip -qr $(Build.ArtifactStagingDirectory)/app.zip .
+            displayName: Build ARM template and package function
+          - publish: $(Build.ArtifactStagingDirectory)
+            artifact: drop
+
+  - stage: Deploy
+    dependsOn: Build
+    jobs:
+      - deployment: DeployProd
+        environment: production # add an Approval check on this environment
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - script: |
+                    pip install requests
+                    python scripts/servicenow_change.py "$(Build.BuildNumber)"
+                  displayName: ServiceNow change request
+                  env:
+                    SN_INSTANCE: $(SN_INSTANCE)
+                    SN_USER: $(SN_USER)
+                    SN_PASSWORD: $(SN_PASSWORD)
+                - task: AzureCLI@2
+                  displayName: Deploy infrastructure and code
+                  inputs:
+                    azureSubscription: $(SERVICE_CONNECTION)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az deployment group create -g $(RESOURCE_GROUP) -f infra/bicep/main.bicep \
+                        -p prefix=$(PREFIX) servicenowInstance=$(SN_INSTANCE) servicenowUser=$(SN_USER) servicenowPassword=$(SN_PASSWORD)
+                      APP=$(az functionapp list -g $(RESOURCE_GROUP) --query "[0].name" -o tsv)
+                      az functionapp deployment source config-zip -g $(RESOURCE_GROUP) -n $APP \
+                        --src $(Pipeline.Workspace)/drop/app.zip --build-remote true
