@@ -41,5 +41,5 @@ def triage(findings, runbooks):
         resp = requests.post(url, headers=headers, json=body, timeout=60)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
-    except Exception:  # never let AI failure block incident creation
+    except (requests.RequestException, KeyError, TypeError, ValueError):
         return _fallback(findings)

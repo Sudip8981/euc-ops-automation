@@ -1,9 +1,9 @@
 """Endpoint configuration drift detection (pure logic, easy to unit test)."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 
 def _parse_time(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def _version_tuple(version):
@@ -12,7 +12,7 @@ def _version_tuple(version):
 
 def analyze(devices, now=None, stale_days=7, min_os="10.0.22621"):
     """Return a list of findings, one per device that has at least one issue."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     findings = []
     for d in devices:
         issues = []

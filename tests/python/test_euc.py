@@ -1,12 +1,12 @@
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "function_app"))
 
-from euc import ai, drift, runbooks  # noqa: E402
+from euc import ai, drift, runbooks
 
-NOW = datetime(2026, 1, 10, tzinfo=timezone.utc)
+NOW = datetime(2026, 1, 10, tzinfo=UTC)
 
 
 def device(**kw):

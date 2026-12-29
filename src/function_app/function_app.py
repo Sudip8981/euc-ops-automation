@@ -5,10 +5,10 @@ import time
 
 import azure.functions as func
 import requests
-
 from euc import ai, drift, graph, runbooks
 
 app = func.FunctionApp()
+logger = logging.getLogger(__name__)
 
 
 def _post_with_retry(url, payload, attempts=3):
@@ -18,14 +18,14 @@ def _post_with_retry(url, payload, attempts=3):
             resp.raise_for_status()
             return True
         except requests.RequestException as exc:
-            logging.warning("Logic App call failed (attempt %s/%s): %s", i + 1, attempts, exc)
+            logger.warning("Logic App call failed (attempt %s/%s): %s", i + 1, attempts, exc)
             time.sleep(2**i)
     return False
 
 
 def run_report():
     findings = drift.analyze(graph.get_devices())
-    logging.info("AUDIT drift run complete: %s finding(s)", len(findings))
+    logger.info("AUDIT drift run complete: %s finding(s)", len(findings))
     if not findings:
         return {"findings": [], "incident_requested": False}
 
