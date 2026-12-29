@@ -5,12 +5,39 @@ targetScope = 'resourceGroup'
 @maxLength(8)
 param prefix string
 param location string = resourceGroup().location
-param servicenowInstance string
+@description('ServiceNow instance name (e.g. dev123456). Leave empty to use the demo webhook instead.')
+param servicenowInstance string = ''
 param servicenowUser string = 'admin'
 @secure()
-param servicenowPassword string
+param servicenowPassword string = ''
+@description('Used only when servicenowInstance is empty, e.g. a https://webhook.site URL')
+param demoWebhookUrl string = 'https://example.invalid/'
 @secure()
 param llmApiKey string = ''
+
+var useServiceNow = !empty(servicenowInstance)
+var incidentBody = {
+  short_description: '@triggerBody()?[\'summary\']'
+  description: '@triggerBody()?[\'details\']'
+  urgency: '@triggerBody()?[\'urgency\']'
+}
+var serviceNowCall = {
+  method: 'POST'
+  uri: 'https://${servicenowInstance}.service-now.com/api/now/table/incident'
+  headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+  authentication: {
+    type: 'Basic'
+    username: servicenowUser
+    password: '@parameters(\'snPassword\')'
+  }
+  body: union(incidentBody, { caller_id: servicenowUser })
+}
+var demoCall = {
+  method: 'POST'
+  uri: empty(demoWebhookUrl) ? 'https://example.invalid/' : demoWebhookUrl
+  headers: { 'Content-Type': 'application/json' }
+  body: incidentBody
+}
 
 var suffix = uniqueString(resourceGroup().id)
 var kvName = '${prefix}kv${take(suffix, 6)}'
@@ -50,7 +77,7 @@ resource kv 'Microsoft.KeyVault/vaults@2023-07-01' = {
 resource snSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   parent: kv
   name: 'servicenow-password'
-  properties: { value: servicenowPassword }
+  properties: { value: empty(servicenowPassword) ? 'unset' : servicenowPassword }
 }
 
 resource llmSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
@@ -65,7 +92,7 @@ resource logicApp 'Microsoft.Logic/workflows@2019-05-01' = {
   properties: {
     state: 'Enabled'
     parameters: {
-      snPassword: { value: servicenowPassword }
+      snPassword: { value: empty(servicenowPassword) ? 'unset' : servicenowPassword }
     }
     definition: {
       '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
@@ -94,22 +121,7 @@ resource logicApp 'Microsoft.Logic/workflows@2019-05-01' = {
           type: 'Http'
           runAfter: {}
           retryPolicy: { type: 'exponential', count: 3, interval: 'PT10S' }
-          inputs: {
-            method: 'POST'
-            uri: 'https://${servicenowInstance}.service-now.com/api/now/table/incident'
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
-            authentication: {
-              type: 'Basic'
-              username: servicenowUser
-              password: '@parameters(\'snPassword\')'
-            }
-            body: {
-              short_description: '@triggerBody()?[\'summary\']'
-              description: '@triggerBody()?[\'details\']'
-              urgency: '@triggerBody()?[\'urgency\']'
-              caller_id: servicenowUser
-            }
-          }
+          inputs: useServiceNow ? serviceNowCall : demoCall
         }
         Respond: {
           type: 'Response'
@@ -156,6 +168,7 @@ resource func 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'FUNCTIONS_WORKER_RUNTIME', value: 'python' }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appi.properties.ConnectionString }
         { name: 'USE_MOCK_DATA', value: 'true' }
+        { name: 'TICKET_MODE', value: useServiceNow ? 'logicapp' : 'blob' }
         { name: 'LLM_PROVIDER', value: empty(llmApiKey) ? 'none' : 'github' }
         { name: 'LLM_API_KEY', value: '@Microsoft.KeyVault(SecretUri=${llmSecret.properties.secretUri})' }
         { name: 'LOGIC_APP_URL', value: '@Microsoft.KeyVault(SecretUri=${logicUrlSecret.properties.secretUri})' }

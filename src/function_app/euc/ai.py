@@ -13,7 +13,7 @@ SYSTEM_PROMPT = (
 
 def _fallback(findings):
     names = ", ".join(f["deviceName"] for f in findings)
-    return f"{len(findings)} device(s) drifted ({names}). Follow the attached runbooks. (AI disabled)"
+    return f"{len(findings)} device(s) drifted ({names}). Follow the runbooks. (AI disabled)"
 
 
 def triage(findings, runbooks):

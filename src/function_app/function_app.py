@@ -6,7 +6,7 @@ import time
 import azure.functions as func
 import requests
 
-from euc import ai, drift, graph, runbooks
+from euc import ai, drift, graph, runbooks, tickets
 
 app = func.FunctionApp()
 
@@ -36,9 +36,17 @@ def run_report():
         "details": f"{summary}\n\nFindings: {json.dumps(findings)}",
         "urgency": "1" if any(f["severity"] == "high" for f in findings) else "2",
     }
-    url = os.getenv("LOGIC_APP_URL")
-    sent = _post_with_retry(url, payload) if url else False
-    return {"findings": findings, "incident_requested": sent, "triage": summary}
+    mode = os.getenv("TICKET_MODE") or ("logicapp" if os.getenv("LOGIC_APP_URL") else "file")
+    result = {"findings": findings, "triage": summary}
+    if mode == "logicapp":
+        url = os.getenv("LOGIC_APP_URL")
+        result["incident_requested"] = _post_with_retry(url, payload) if url else False
+    else:
+        saver = tickets.save_blob if mode == "blob" else tickets.save_file
+        number, location = saver(payload)
+        logging.info("AUDIT incident %s saved to %s", number, location)
+        result.update(incident_requested=True, incident_number=number, incident_location=location)
+    return result
 
 
 @app.timer_trigger(schedule="0 0 6 * * *", arg_name="timer", run_on_startup=False)

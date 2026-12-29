@@ -48,3 +48,12 @@ def test_ai_falls_back_when_disabled(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "none")
     out = ai.triage([{"deviceName": "D1", "issues": ["stale_sync"], "severity": "medium"}], [])
     assert "D1" in out
+
+
+def test_save_file_writes_incident(tmp_path):
+    from euc import tickets
+
+    number, path = tickets.save_file({"summary": "s", "details": "d", "urgency": "1"}, tmp_path)
+    assert number.startswith("INC-")
+    assert Path(path).exists()
+    assert '"summary": "s"' in Path(path).read_text()

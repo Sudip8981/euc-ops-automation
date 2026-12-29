@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<test-results xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="nunit_schema_2.5.xsd" name="Pester" total="5" errors="0" failures="0" not-run="0" inconclusive="0" ignored="0" skipped="0" invalid="0" date="2026-12-29" time="20:08:25">
+  <environment clr-version="4.0.30319.42000" user-domain="REDMOND" cwd="C:\work\euc-ops-automation" platform="Microsoft Windows 11 Enterprise|C:\WINDOWS|\Device\Harddisk0\Partition3" machine-name="SURFACE3277" nunit-version="2.5.8.0" os-version="10.0.26300" user="sudipbarua" />
+  <culture-info current-culture="en-US" current-uiculture="en-US" />
+  <test-suite type="TestFixture" name="Pester" executed="True" result="Success" success="True" time="0.9964" asserts="0" description="Pester">
+    <results>
+      <test-suite type="TestFixture" name="C:\work\euc-ops-automation\powershell\tests\EucOps.Tests.ps1" executed="True" result="Success" success="True" time="0.9964" asserts="0" description="C:\work\euc-ops-automation\powershell\tests\EucOps.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Get-StaleDevice" executed="True" result="Success" success="True" time="0.2233" asserts="0" description="Get-StaleDevice">
+            <results>
+              <test-case description="returns only devices that have not synced within the window" name="Get-StaleDevice.returns only devices that have not synced within the window" time="0.1498" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Test-DeviceCompliance" executed="True" result="Success" success="True" time="0.2576" asserts="0" description="Test-DeviceCompliance">
+            <results>
+              <test-case description="flags an unencrypted device" name="Test-DeviceCompliance.flags an unencrypted device" time="0.0126" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="passes a healthy device" name="Test-DeviceCompliance.passes a healthy device" time="0.0099" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+          <test-suite type="TestFixture" name="Invoke-WithRetry" executed="True" result="Success" success="True" time="0.3233" asserts="0" description="Invoke-WithRetry">
+            <results>
+              <test-case description="retries and then succeeds" name="Invoke-WithRetry.retries and then succeeds" time="0.0279" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="throws after max attempts" name="Invoke-WithRetry.throws after max attempts" time="0.0277" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+    </results>
+  </test-suite>
+</test-results>

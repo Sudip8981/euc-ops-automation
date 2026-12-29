@@ -58,9 +58,39 @@ az group create -n rg-euc-ops -l eastus
 If later you get a quota error for Consumption (Y1) in eastus, delete the group and recreate with `-l westeurope` or `centralus`.
 
 ## PHASE 3 - ServiceNow free instance (15 min)
-1. Go to **developer.servicenow.com**, sign up (free), click **Request an instance** (Washington or newer).
-2. On the instance card note: the instance name (e.g. `dev123456` from `https://dev123456.service-now.com`), username `admin`, and the password (click the user icon > **Manage instance password** to see/reset it).
+**Holiday note:** ServiceNow paused new free instances over the holidays. If the **Request Instance** button is greyed out, SKIP this phase and use the demo webhook below. Everything else works the same.
+
+**Demo mode (no ServiceNow, no website needed):** the Function saves each incident as a JSON file with an ID like `INC-20261229-B0A2D9`.
+
+*A. On your laptop (fastest, do this first):*
+```powershell
+cd C:\work\euc-ops-automation
+pip install azure-functions azure-storage-blob requests
+python scripts\run_local.py
+dir incidents
+type incidents\*.json
+```
+You see the incident ID, summary, urgency and the AI triage text in the `incidents` folder.
+
+*B. In Azure (after Phase 6 deploy):* leave `SN_*` secrets out. The Function saves the file in the storage account, container `incidents`. Download it:
+```powershell
+$ST = az storage account list -g rg-euc-ops --query "[0].name" -o tsv
+az storage blob list --account-name $ST -c incidents --auth-mode login -o table
+az storage blob download --account-name $ST -c incidents -n INC-XXXX.json -f incident.json --auth-mode login
+type incident.json
+```
+(Replace `INC-XXXX.json` with a name from the list. If `--auth-mode login` is denied, use `--auth-mode key`.)
+
+**Old webhook option (ignore it; the file-based demo above replaces it):**
+1. Open **https://webhook.site**. It shows a unique URL like `https://webhook.site/xxxxxxxx-...`. Copy it. Keep the tab open: incidents will appear there.
+2. In Phase 5 add the secret `DEMO_WEBHOOK_URL` = that URL, and leave `SN_INSTANCE`, `SN_USER`, `SN_PASSWORD` out.
+3. In Phase 7, instead of the ServiceNow Incidents list, check the webhook.site tab: you will see the incident JSON (short_description, description, urgency) arrive.
+
+**With ServiceNow (when you have an instance):**
+1. Go to **developer.servicenow.com**, sign up (free), click **Request Instance** in the top bar.
+2. Note the instance name (e.g. `dev123456` from `https://dev123456.service-now.com`), username `admin`, and the password (click the user icon > **Manage instance password**).
 3. Open the instance, search **Incidents** in the left filter, confirm you can see the list. (PDI sleeps after inactivity: if it asks, wake it.)
+Later, add the 3 `SN_*` secrets and re-run Deploy: the Logic App switches to ServiceNow automatically.
 
 ## PHASE 4 - Let GitHub deploy to Azure without passwords (OIDC) (20 min)
 ```powershell
@@ -91,6 +121,7 @@ Repo > **Settings > Secrets and variables > Actions**.
 | SN_INSTANCE | e.g. `dev123456` |
 | SN_USER | `admin` |
 | SN_PASSWORD | your ServiceNow password |
+| DEMO_WEBHOOK_URL | only if you have no ServiceNow: your webhook.site URL (then skip the 3 SN_* rows) |
 | LLM_API_KEY | leave out for now (Phase 8) |
 
 **Variables** tab: `RESOURCE_GROUP` = `rg-euc-ops`, `PREFIX` = `eucops` (3-8 lowercase letters/digits).
@@ -116,7 +147,7 @@ Azure portal > `rg-euc-ops`: Function App, Logic App, Key Vault, Storage, Log An
 1. Portal > Function App > **Functions > report > Get function URL**, open it in a browser (or `curl`).
 2. You get JSON with 2 findings and `"incident_requested": true`.
 3. Portal > Logic App `eucops-create-incident` > **Run history**: a Succeeded run.
-4. ServiceNow > **Incidents**: new incident "[EUC drift] 2 device(s) need attention".
+4. ServiceNow > **Incidents**: new incident "[EUC drift] 2 device(s) need attention". (Demo mode: the same JSON appears on your webhook.site page.)
 5. Portal > Key Vault > **Secrets**: `servicenow-password`, `llm-api-key`, `logicapp-url`. Function App > **Environment variables** shows `@Microsoft.KeyVault(...)` references = no secrets in code.
 6. **Take screenshots** of each for your README.
 

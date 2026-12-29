@@ -44,7 +44,7 @@ jobs:
         with:
           resourceGroupName: ${{ vars.RESOURCE_GROUP }}
           template: infra/bicep/main.bicep
-          parameters: prefix=${{ vars.PREFIX }} servicenowInstance=${{ secrets.SN_INSTANCE }} servicenowUser=${{ secrets.SN_USER }} servicenowPassword=${{ secrets.SN_PASSWORD }} llmApiKey=${{ secrets.LLM_API_KEY }}
+          parameters: prefix=${{ vars.PREFIX }} servicenowInstance=${{ secrets.SN_INSTANCE }} servicenowUser=${{ secrets.SN_USER }} servicenowPassword=${{ secrets.SN_PASSWORD }} demoWebhookUrl=${{ secrets.DEMO_WEBHOOK_URL }} llmApiKey=${{ secrets.LLM_API_KEY }}
           additionalArguments: --what-if
           failOnStdErr: false
 
@@ -54,7 +54,7 @@ jobs:
         with:
           resourceGroupName: ${{ vars.RESOURCE_GROUP }}
           template: infra/bicep/main.bicep
-          parameters: prefix=${{ vars.PREFIX }} servicenowInstance=${{ secrets.SN_INSTANCE }} servicenowUser=${{ secrets.SN_USER }} servicenowPassword=${{ secrets.SN_PASSWORD }} llmApiKey=${{ secrets.LLM_API_KEY }}
+          parameters: prefix=${{ vars.PREFIX }} servicenowInstance=${{ secrets.SN_INSTANCE }} servicenowUser=${{ secrets.SN_USER }} servicenowPassword=${{ secrets.SN_PASSWORD }} demoWebhookUrl=${{ secrets.DEMO_WEBHOOK_URL }} llmApiKey=${{ secrets.LLM_API_KEY }}
 
       - name: Package function (include runbooks and sample data)
         run: |
