@@ -10,3 +10,4 @@ src/function_app/runbooks/
 src/function_app/sample_data/
 
 incidents/
+testResults.xml
