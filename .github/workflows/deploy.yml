@@ -63,6 +63,7 @@ jobs:
 
       - name: Deploy function code
         run: |
+          sleep 60  # let the storage role assignment propagate
           az functionapp deployment source config-zip \
             -g "${{ vars.RESOURCE_GROUP }}" -n "${{ steps.infra.outputs.functionAppName }}" \
             --src app.zip --build-remote true

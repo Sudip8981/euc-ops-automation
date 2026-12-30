@@ -156,8 +156,6 @@ resource deployContainer 'Microsoft.Storage/storageAccounts/blobServices/contain
   name: '${storage.name}/default/app-package'
 }
 
-var storageConn = 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
-
 resource func 'Microsoft.Web/sites@2023-12-01' = {
   name: '${prefix}-func-${take(suffix, 6)}'
   location: location
@@ -172,7 +170,7 @@ resource func 'Microsoft.Web/sites@2023-12-01' = {
         storage: {
           type: 'blobContainer'
           value: '${storage.properties.primaryEndpoints.blob}app-package'
-          authentication: { type: 'StorageAccountConnectionString', storageAccountConnectionStringName: 'DEPLOYMENT_STORAGE_CONNECTION_STRING' }
+          authentication: { type: 'SystemAssignedIdentity' }
         }
       }
       scaleAndConcurrency: { maximumInstanceCount: 40, instanceMemoryMB: 2048 }
@@ -181,8 +179,7 @@ resource func 'Microsoft.Web/sites@2023-12-01' = {
     siteConfig: {
       minTlsVersion: '1.2'
       appSettings: [
-        { name: 'AzureWebJobsStorage', value: storageConn }
-        { name: 'DEPLOYMENT_STORAGE_CONNECTION_STRING', value: storageConn }
+        { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appi.properties.ConnectionString }
         { name: 'USE_MOCK_DATA', value: 'true' }
         { name: 'TICKET_MODE', value: useServiceNow ? 'logicapp' : 'blob' }
@@ -201,6 +198,18 @@ resource kvAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(kv.id, func.id, kvSecretsUser)
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', kvSecretsUser)
+    principalId: func.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Storage Blob Data Owner for the function identity (deployment package, host storage, incident JSON)
+var blobOwner = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
+resource storageAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: storage
+  name: guid(storage.id, func.id, blobOwner)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobOwner)
     principalId: func.identity.principalId
     principalType: 'ServicePrincipal'
   }
