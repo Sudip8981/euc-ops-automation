@@ -146,26 +146,42 @@ resource logicUrlSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
 resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   name: '${prefix}-plan'
   location: location
-  sku: { name: 'Y1', tier: 'Dynamic' }
-  kind: 'linux'
+  sku: { name: 'FC1', tier: 'FlexConsumption' }
+  kind: 'functionapp'
   properties: { reserved: true }
 }
+
+resource deployContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  name: '${storage.name}/default/app-package'
+}
+
+var storageConn = 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
 
 resource func 'Microsoft.Web/sites@2023-12-01' = {
   name: '${prefix}-func-${take(suffix, 6)}'
   location: location
   kind: 'functionapp,linux'
   identity: { type: 'SystemAssigned' }
+  dependsOn: [ deployContainer ]
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
+    functionAppConfig: {
+      deployment: {
+        storage: {
+          type: 'blobContainer'
+          value: '${storage.properties.primaryEndpoints.blob}app-package'
+          authentication: { type: 'StorageAccountConnectionString', storageAccountConnectionStringName: 'DEPLOYMENT_STORAGE_CONNECTION_STRING' }
+        }
+      }
+      scaleAndConcurrency: { maximumInstanceCount: 40, instanceMemoryMB: 2048 }
+      runtime: { name: 'python', version: '3.11' }
+    }
     siteConfig: {
-      linuxFxVersion: 'PYTHON|3.11'
       minTlsVersion: '1.2'
       appSettings: [
-        { name: 'AzureWebJobsStorage', value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}' }
-        { name: 'FUNCTIONS_EXTENSION_VERSION', value: '~4' }
-        { name: 'FUNCTIONS_WORKER_RUNTIME', value: 'python' }
+        { name: 'AzureWebJobsStorage', value: storageConn }
+        { name: 'DEPLOYMENT_STORAGE_CONNECTION_STRING', value: storageConn }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appi.properties.ConnectionString }
         { name: 'USE_MOCK_DATA', value: 'true' }
         { name: 'TICKET_MODE', value: useServiceNow ? 'logicapp' : 'blob' }
