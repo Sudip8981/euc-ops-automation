@@ -120,8 +120,9 @@ resource logicApp 'Microsoft.Logic/workflows@2019-05-01' = {
         Create_ServiceNow_Incident: {
           type: 'Http'
           runAfter: {}
-          retryPolicy: { type: 'exponential', count: 3, interval: 'PT10S' }
-          inputs: useServiceNow ? serviceNowCall : demoCall
+          inputs: union(useServiceNow ? serviceNowCall : demoCall, {
+            retryPolicy: { type: 'exponential', count: 3, interval: 'PT10S' }
+          })
         }
         Respond: {
           type: 'Response'
