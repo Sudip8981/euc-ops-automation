@@ -29,7 +29,8 @@ def save_blob(payload):
         from azure.identity import DefaultAzureCredential
 
         account = os.environ["AzureWebJobsStorage__accountName"]
-        service = BlobServiceClient(f"https://{account}.blob.core.windows.net", credential=DefaultAzureCredential())
+        url = f"https://{account}.blob.core.windows.net"
+        service = BlobServiceClient(url, credential=DefaultAzureCredential())
     else:
         service = BlobServiceClient.from_connection_string(os.environ["AzureWebJobsStorage"])
     container = service.get_container_client("incidents")
